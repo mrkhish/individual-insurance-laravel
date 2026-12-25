@@ -1,0 +1,11 @@
+// Add inside the returned array of config/services.php:
+
+'bale' => [
+    'base_url'     => env('BALE_SAFIR_URL', 'https://safir.bale.ai/api/v3'),
+    'key'          => env('BALE_SAFIR_KEY'),
+    'bot_id'       => env('BALE_BOT_ID'),
+    'otp_template' => env('BALE_OTP_TEMPLATE_ID'),
+],
+'sms' => [
+    'enabled' => env('SMS_OTP_ENABLED', false),
+],

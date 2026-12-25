@@ -1,0 +1,30 @@
+<?php
+require __DIR__.'/../app/Support/Individual/Jalali.php';
+require __DIR__.'/../app/Support/Individual/Eligibility.php';
+use App\Support\Individual\{Jalali as J, Eligibility as E};
+$f=0; function t($n,$c){global $f; echo ($c?'PASS':'FAIL')." $n\n"; if(!$c)$f++;}
+t('g2j 2026-12-25 = 1405/10/4', J::g2j(2026,12,25)===[1405,10,4]);
+t('j2g roundtrip', J::j2g(1405,10,4)===[2026,12,25]);
+t('valid 1368/3/18', J::valid(1368,3,18));
+t('invalid 1368/7/31', !J::valid(1368,7,31));
+t('invalid esfand 30 non-leap 1405', !J::valid(1405,12,30));
+t('leap esfand 30 in 1403', J::valid(1403,12,30));
+$today=[1405,10,4];
+t('age 1368/03/18 = 37', J::age(1368,3,18,$today)===37);
+t('age birthday not yet', J::age(1368,10,5,$today)===36);
+t('age birthday today', J::age(1368,10,4,$today)===37);
+t('group 18', E::ageGroup(18)==='0-18'); t('group 19', E::ageGroup(19)==='19-50');
+t('group 50', E::ageGroup(50)==='19-50'); t('group 51', E::ageGroup(51)==='51-65');
+t('group 65', E::ageGroup(65)==='51-65'); t('group 66 null', E::ageGroup(66)===null);
+t('bmi', E::bmi(170,80)===27.7); t('bmi block 35.1', E::bmiBlocked(170,102)); t('bmi ok', !E::bmiBlocked(170,100));
+$g=require __DIR__.'/../config/individual_health.php';
+t('men groups 14', count(E::groupsFor($g,'مرد'))===14 && !in_array('g9',E::groupsFor($g,'مرد')));
+t('women groups 14', count(E::groupsFor($g,'زن'))===14 && !in_array('g8',E::groupsFor($g,'زن')));
+$all0=array_fill_keys(E::groupsFor($g,'مرد'),'0');
+t('health pass', E::health($g,'مرد',$all0)===['complete'=>true,'blocked'=>[]]);
+$a=$all0; $a['g3']='1'; t('health blocked g3', E::health($g,'مرد',$a)['blocked']===['g3']);
+$a=$all0; unset($a['g5']); t('health incomplete', !E::health($g,'مرد',$a)['complete']);
+$a=$all0; $a['g9']='1'; t('extra female group ignored for men', E::health($g,'مرد',$a)['blocked']===[]);
+t('sheba valid', E::validSheba('IR062960000000100324200001'));
+t('sheba invalid', !E::validSheba('IR062960000000100324200002'));
+exit($f?1:0);
