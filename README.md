@@ -15,9 +15,12 @@ self-declaration — with an admin panel (Filament v3) to manage plans, coverage
 | **Wizard UI** | Single-page wizard (vanilla JS, no build step), RTL, navy/gold/white theme, demo mode without a server |
 | **OTP login** | Code delivered through Bale "Safir" and/or SMS (placeholder), hashed codes, expiry, attempt and daily limits |
 | **Catalog** | Plans, coverages, premium rates (age group × franchise) stored in the DB, edited from Filament, importable from Excel |
-| **Identity inquiry** | Civil-registry `getEstelam4` client: national ID + birth date → verified name, father name, gender, death status |
+| **Identity inquiry** | Civil-registry `getEstelam3` client: national ID + birth date → verified name and father name, death/exception checks |
 | **Orders (steps 1–3)** | Draft order, insured details, server-side eligibility rules, health self-declaration with blocking rule |
 | **Security** | CSRF, throttling, ownership checks on every order, PII encrypted at rest, secrets only in `.env`, PII never logged |
+
+### Known limitations
+- Models use `$fillable` instead of `$guarded`: with `$guarded` Laravel inspects the table schema, which fails on some MariaDB versions.
 
 ### Business rules enforced on the server
 - Age groups: `0-18`, `19-50`, `51-65` (older than 65 is rejected); the selected group must match the age computed from the verified birth date.
@@ -34,6 +37,7 @@ self-declaration — with an admin panel (Filament v3) to manage plans, coverage
 ```
 app/
   Console/Commands/SabteahvalTest.php       php artisan sabteahval:test <nid> <birthDate>
+  Exceptions/SabteahvalException.php        civil-registry service error
   Filament/SuperAdmin/{Resources,Pages}     admin panel: plans, coverages, rate settings
   Http/Controllers/
     IndividualInsuranceController.php       wizard page + catalog JSON
@@ -44,9 +48,9 @@ app/
   Services/
     Insurance/{CatalogService,CatalogImporter,OrderPricing}
     Otp/{OtpService,BaleOtpChannel,SmsOtpChannel}
-    Sabteahval/                             getEstelam4 client (service, parser, DTO, exception)
+    Sabteahval/                             getEstelam3 client (base service, payload, result, helpers)
   Support/Individual/{Jalali,Eligibility}   pure, unit-testable helpers
-config/{individual_health,sabteahval}.php
+config/{individual_health,sabteahval}.php      health groups, civil-registry settings
 config-snippets/                            lines to merge into config/services.php and .env
 database/{migrations,seeders}
 public/individual-insurance/                app.js, style.css, logo, fonts
@@ -75,7 +79,7 @@ docs/sabteahval.md                          inquiry service notes
 
 ## Configuration
 All secrets live in `.env` only (see `config-snippets/env.txt`): Bale Safir key/bot/template, and the `SABTEAHVAL_*`
-credentials. Never commit `.env`, never put keys in JavaScript.
+credentials. The gateway usually answers only whitelisted server IPs — ask your provider to allow the server's outbound IP. Never commit `.env`, never put keys in JavaScript.
 
 ## HTTP API
 All routes live in the `web` group (session + CSRF). `app.js` sends the `X-XSRF-TOKEN` cookie value automatically.
@@ -115,6 +119,7 @@ covered by automated tests yet.
 - Rotate any API key that has ever been pasted into chat, tickets or source control.
 
 ## Roadmap
+- [ ] Verify the `deathStatus` values against the provider document (see `docs/sabteahval.md`)
 - [ ] Discount code validation (`POST /discount/check`) and code issuance after policy issuance
 - [ ] IBAN (Sheba) inquiry and owner-name matching
 - [ ] Step 4: contract confirmation · Step 5: video upload · Step 6: payment (cash gateway / installment loan)

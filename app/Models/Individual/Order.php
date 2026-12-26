@@ -7,7 +7,14 @@ use Illuminate\Database\Eloquent\Model;
 class Order extends Model
 {
     protected $table = 'insurance_orders';
-    protected $guarded = ['id'];
+
+    // $fillable (not $guarded): avoids schema introspection queries and is explicit
+    protected $fillable = [
+        'tracking_code', 'mobile', 'status', 'plan_slug', 'age_group', 'franchise',
+        'has_base_insurance', 'base_insurer', 'guardian_sheba', 'discount_code_claimed',
+        'discount_verified', 'premium_full', 'premium_final', 'price_verified', 'health_passed_at',
+    ];
+
     protected $casts = [
         'guardian_sheba' => 'encrypted',
         'has_base_insurance' => 'boolean',
