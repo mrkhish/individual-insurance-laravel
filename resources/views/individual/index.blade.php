@@ -881,6 +881,7 @@ window.INS_API = {
     otpSend:   "{{ route('individual.otp.send') }}",
     otpVerify: "{{ route('individual.otp.verify') }}",
     inquiryNid: "{{ route('individual.inquiry.nid') }}",
+    inquirySheba: "{{ route('individual.inquiry.sheba') }}",
     orders: "{{ url('/individual-insurance/orders') }}"
 };
 </script>

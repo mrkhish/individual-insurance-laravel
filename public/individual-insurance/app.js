@@ -11,7 +11,7 @@ async function api(url,data,method='POST'){
 /* TODO(backend) — remaining places that still use sample data instead of the API:
    Step 0: done (OtpController — Bale + SMS)
    Step 1: applyCode()                    → POST /discount/check
-   Step 2: national ID: done (getEstelam4: national ID + birth date) | sheba.oninput → POST /inquiry/sheba
+   Step 2: national ID: done (getEstelam3: national ID + birth date) | sheba: done (POST /inquiry/sheba → Central Bank CustomerHasShebaId)
    Steps 1–3: done (order / insured details / health — OrderController)
    Step 4: n4.onclick                     → POST /orders/{id}/confirm
    Step 5: video (blobURL)                → POST /orders/{id}/video
@@ -183,26 +183,32 @@ $('#addr').oninput=e=>{S.addr=e.target.value.trim();v2();};
 function bmi(){ const h=+S.height,w=+S.weight; return (h>=50&&w>=2)?w/Math.pow(h/100,2):0; }
 $('#mob2').oninput=e=>{e.target.value=en(e.target.value).replace(/\D/g,'');const v=e.target.value,ok=validMobile(v);e.target.className='inp num '+(v.length<11?'':ok?'ok':'err');msg($('#mob2Msg'),ok?'':'شماره همراه معتبر نیست.',ok?'':'err');show($('#mob2Msg'),v.length===11&&!ok);v2();};
 let nidSeq=0;
-const nidReset=()=>{ S.nidOk=false; S.fname=S.lname=S.father=''; ['fname','lname','father'].forEach(k=>$('#'+k).value=''); };
-/* Civil-registry inquiry: LIVE mode asks the server (national ID + birth date → getEstelam4); demo mode uses sample data */
+const nidReset=()=>{ S.nidOk=false; S.shebaOk=false; show($('#shebaCard'),false); S.fname=S.lname=S.father=''; ['fname','lname','father'].forEach(k=>$('#'+k).value=''); };
+/* Civil-registry inquiry: LIVE mode asks the server (national ID + birth date → getEstelam3); demo mode uses sample data */
 function runNidInquiry(){ const v=S.nid, box=$('#nid'), seq=++nidSeq; nidReset();
   if(v.length<10){box.className='inp num';show($('#nidMsg'),false);show($('#nidSpin'),false);v2();return;}
   if(!validNid(v)){box.className='inp num err';show($('#nidMsg'));msg($('#nidMsg'),'کد ملی معتبر نیست.','err');show($('#nidSpin'),false);v2();return;}
   if(LIVE&&!(S.bd&&S.bm&&S.by)){box.className='inp num';show($('#nidSpin'),false);show($('#nidMsg'));$('#nidMsg').className='msg';$('#nidMsg').textContent='برای استعلام، تاریخ تولد را هم انتخاب کنید.';v2();return;}
   box.className='inp num';show($('#nidSpin')); show($('#nidMsg'),false);
-  const done=n=>{ S.fname=n[0];S.lname=n[1];S.father=n[2]||'';S.nidOk=true; $('#fname').value=S.fname;$('#lname').value=S.lname;$('#father').value=S.father; show($('#nidSpin'),false); box.className='inp num ok'; show($('#nidMsg')); msg($('#nidMsg'),'استعلام از ثبت احوال انجام شد؛ نام، نام خانوادگی و نام پدر تکمیل گردید.','ok'); v2(); };
+  const done=n=>{ S.fname=n[0];S.lname=n[1];S.father=n[2]||'';S.nidOk=true; $('#fname').value=S.fname;$('#lname').value=S.lname;$('#father').value=S.father; show($('#nidSpin'),false); box.className='inp num ok'; show($('#nidMsg')); msg($('#nidMsg'),'استعلام از ثبت احوال انجام شد؛ نام، نام خانوادگی و نام پدر تکمیل گردید.','ok'); v2(); if(S.sheba&&S.sheba.length===26) runShebaInquiry(); };
   if(!LIVE){ setTimeout(()=>{ if(seq!==nidSeq)return; done(NAMES[+v[9]%NAMES.length]); },1100); return; }
   const bdate=S.by+String(S.bm).padStart(2,'0')+String(S.bd).padStart(2,'0');
   api(INS_API.inquiryNid,{nin:v,birth_date:bdate}).then(r=>{ if(seq!==nidSeq)return; const p=r.person||{}; done([p.name,p.family,p.father_name]); })
    .catch(e=>{ if(seq!==nidSeq)return; show($('#nidSpin'),false); box.className='inp num err'; show($('#nidMsg')); msg($('#nidMsg'),errText(e),'err'); v2(); }); }
 $('#nid').oninput=e=>{ const v=en(e.target.value).replace(/\D/g,''); e.target.value=v; S.nid=v; runNidInquiry(); };
 if(LIVE) ['bd','bm','by'].forEach(id=>$('#'+id).addEventListener('change',()=>{ if(S.nid&&S.nid.length===10) runNidInquiry(); }));
-$('#sheba').oninput=e=>{ const v=en(e.target.value).toUpperCase().replace(/[^A-Z0-9]/g,''); e.target.value=v; S.sheba=v; S.shebaOk=false; show($('#shebaCard'),false);
-  if(v.length<26){e.target.className='inp num';show($('#shebaMsg'),false);v2();return;}
-  if(!validSheba(v)){e.target.className='inp num err';show($('#shebaMsg'));msg($('#shebaMsg'),'شماره شبا معتبر نیست.','err');v2();return;}
+/* Sheba ownership check: LIVE mode asks the server (national ID + Sheba → Central Bank); demo mode uses sample data */
+let shebaSeq=0;
+function runShebaInquiry(){ const v=S.sheba, box=$('#sheba'), seq=++shebaSeq; S.shebaOk=false; show($('#shebaCard'),false);
+  if(v.length<26){box.className='inp num';show($('#shebaMsg'),false);show($('#shebaSpin'),false);v2();return;}
+  if(!validSheba(v)){box.className='inp num err';show($('#shebaMsg'));msg($('#shebaMsg'),'شماره شبا معتبر نیست.','err');show($('#shebaSpin'),false);v2();return;}
+  if(LIVE&&!S.nidOk){box.className='inp num';show($('#shebaSpin'),false);show($('#shebaMsg'));$('#shebaMsg').className='msg';$('#shebaMsg').textContent='ابتدا کد ملی و تاریخ تولد را استعلام کنید.';v2();return;}
   show($('#shebaSpin'));show($('#shebaMsg'),false);
-  /* TODO(backend): POST /inquiry/sheba → {bank,owner} */
-  setTimeout(()=>{ if(S.sheba!==v)return; S.bank=BANKS[v.slice(4,7)]||'بانک عامل'; S.shebaOk=true; show($('#shebaSpin'),false); e.target.className='inp num ok'; $('#shebaInfo').innerHTML=`استعلام شبا موفق — <b>${S.bank}</b>`+(S.fname?` — به نام <b>${S.fname} ${S.lname}</b>`:''); show($('#shebaCard')); v2(); },1100); };
+  const ok=()=>{ if(seq!==shebaSeq)return; S.bank=BANKS[v.slice(4,7)]||'بانک عامل'; S.shebaOk=true; show($('#shebaSpin'),false); box.className='inp num ok'; $('#shebaInfo').innerHTML=`استعلام شبا موفق — <b>${S.bank}</b>`+(S.fname?` — به نام <b>${S.fname} ${S.lname}</b>`:''); show($('#shebaCard')); v2(); };
+  if(!LIVE){ setTimeout(ok,1100); return; }
+  api(INS_API.inquirySheba,{nin:S.nid,sheba:v}).then(ok)
+   .catch(e=>{ if(seq!==shebaSeq)return; show($('#shebaSpin'),false); box.className='inp num err'; show($('#shebaMsg')); msg($('#shebaMsg'),errText(e),'err'); v2(); }); }
+$('#sheba').oninput=e=>{ const v=en(e.target.value).toUpperCase().replace(/[^A-Z0-9]/g,''); e.target.value=v; S.sheba=v; runShebaInquiry(); };
 function v2(){ const b=bmi(), hOk=+S.height>=100&&+S.height<=230, wOk=+S.weight>=10&&+S.weight<=300;
   const bad=hOk&&wOk&&b>35; show($('#bmiBad'),bad); show($('#bmiInfo'),hOk&&wOk&&!bad); $('#bmiVal').textContent=hOk&&wOk?fa(b.toFixed(1)):'';
   const ok=S.nidOk&&validMobile($('#mob2').value)&&S.gender&&S.bd&&S.bm&&S.by&&S.marital&&hOk&&wOk&&!bad&&S.province&&S.addr.length>=8&&S.shebaOk; $('#n2').disabled=!ok; }

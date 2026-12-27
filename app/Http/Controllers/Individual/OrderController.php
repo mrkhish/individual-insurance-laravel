@@ -122,7 +122,14 @@ class OrderController extends Controller
         }
         $sheba = strtoupper($d['sheba']);
         if (!Eligibility::validSheba($sheba)) return $this->fail('شماره شبا معتبر نیست.');
-        // TODO(sheba): IBAN inquiry and account-owner name match against insured/guardian (provider not chosen yet)
+        // The Sheba must have passed the Central Bank ownership check for THIS national ID in this session
+        if (config('gsb.enabled')) {
+            $vs = $r->session()->get('individual.verified_shebas', [])[$d['nin']] ?? null;
+            $gsbTtl = (int) config('gsb.session_ttl_minutes', 60) * 60;
+            if (!$vs || !hash_equals((string) $vs['sheba'], $sheba) || (now()->timestamp - ($vs['at'] ?? 0)) > $gsbTtl) {
+                return $this->fail('استعلام شماره شبا انجام نشده یا منقضی شده است. شماره شبا را دوباره وارد کنید.', 422, ['field' => 'sheba']);
+            }
+        }
 
         OrderInsured::updateOrCreate(['order_id' => $order->id], [
             'nin' => $d['nin'], 'nin_hash' => OrderInsured::ninHash($d['nin']),

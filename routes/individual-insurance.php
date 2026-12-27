@@ -5,6 +5,7 @@
 
 use App\Http\Controllers\Individual\NationalIdInquiryController;
 use App\Http\Controllers\Individual\OrderController;
+use App\Http\Controllers\Individual\ShebaInquiryController;
 use App\Http\Controllers\IndividualInsuranceController;
 use App\Http\Controllers\OtpController;
 use Illuminate\Support\Facades\Route;
@@ -18,6 +19,9 @@ Route::post('/individual-insurance/otp/verify', [OtpController::class, 'verify']
 
 // Step 2 — civil-registry inquiry (national ID + birth date)
 Route::post('/individual-insurance/inquiry/nid', NationalIdInquiryController::class)->middleware('throttle:6,1')->name('individual.inquiry.nid');
+
+// Step 2 — Sheba ownership check (Central Bank, via the government gateway)
+Route::post('/individual-insurance/inquiry/sheba', ShebaInquiryController::class)->middleware('throttle:10,1')->name('individual.inquiry.sheba');
 
 // Steps 1–3 — order, insured details, health self-declaration
 Route::post('/individual-insurance/orders', [OrderController::class, 'store'])->middleware('throttle:30,1')->name('individual.orders.store');
