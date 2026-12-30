@@ -61,4 +61,42 @@ final class Eligibility
         foreach (str_split($t) as $ch) $r = ($r * 10 + (int) $ch) % 97;
         return $r === 1;
     }
+
+    /**
+     * Re-runs every eligibility rule against the stored data (used right before contract acceptance and, later, payment:
+     * the data, the date or the catalog may have changed since steps 1–3).
+     *
+     * @param array{age_group:string,birth:string,gender:string,height:int,weight:int,answers:array,guardian_sheba:?string,today:array} $f
+     * @return array{message:string,step:int}|null  null = still eligible; "step" = wizard step to send the customer back to
+     */
+    public static function recheck(array $f, array $groups): ?array
+    {
+        $bd = preg_replace('/\D/', '', (string) $f['birth']);
+        if (strlen($bd) !== 8) return ['message' => 'تاریخ تولد معتبر نیست.', 'step' => 2];
+        [$by, $bm, $bday] = [(int) substr($bd, 0, 4), (int) substr($bd, 4, 2), (int) substr($bd, 6, 2)];
+        if (!Jalali::valid($by, $bm, $bday)) return ['message' => 'تاریخ تولد معتبر نیست.', 'step' => 2];
+
+        $group = self::ageGroup(Jalali::age($by, $bm, $bday, $f['today']));
+        if (!$group) return ['message' => 'سن بیمه‌شده خارج از محدوده‌ی قابل صدور آنلاین (تا ۶۵ سال) است.', 'step' => 2];
+        if ($group !== $f['age_group']) {
+            return ['message' => 'گروه سنی سفارش با سن فعلی بیمه‌شده مطابقت ندارد. طرح را دوباره انتخاب کنید.', 'step' => 1];
+        }
+        if ($group === '0-18' && !self::validSheba((string) ($f['guardian_sheba'] ?? ''))) {
+            return ['message' => 'شماره شبای سرپرست معتبر نیست.', 'step' => 1];
+        }
+        if (self::bmiBlocked((int) $f['height'], (int) $f['weight'])) {
+            return ['message' => 'با توجه به شاخص توده بدنی امکان صدور بیمه‌نامه آنلاین وجود ندارد.', 'step' => 2];
+        }
+        $h = self::health($groups, (string) $f['gender'], $f['answers']);
+        if (!$h['complete'] || $h['blocked'] !== []) {
+            return ['message' => 'پرسشنامه سلامت تکمیل نشده یا امکان صدور آنلاین را ندارد.', 'step' => 3];
+        }
+        return null;
+    }
+
+    /** Is the accepted contract/quote still inside its validity window? */
+    public static function contractFresh(?int $acceptedAt, int $now, int $hours): bool
+    {
+        return $acceptedAt !== null && $acceptedAt <= $now && ($now - $acceptedAt) <= $hours * 3600;
+    }
 }

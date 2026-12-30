@@ -77,6 +77,7 @@ class OrderController extends Controller
             'discount_verified' => false,   // TODO: verify once a discount-code table exists
             'premium_full' => $price['full'] ?? null, 'premium_final' => $price['final'] ?? null,
             'price_verified' => (bool) $price,
+            'contract_accepted_at' => null, 'contract_price' => null,   // a changed selection needs a new confirmation
         ])->save();
         $r->session()->put('individual.order', $order->tracking_code);
 
@@ -139,7 +140,10 @@ class OrderController extends Controller
             'bmi' => Eligibility::bmi((int) $d['height'], (int) $d['weight']),
             'contact_mobile' => $d['contact_mobile'], 'province' => $d['province'],
             'address' => $d['address'], 'sheba' => $sheba,
+            'sheba_verified_at' => config('gsb.enabled') ? now() : null,
         ]);
+        // Changed details: the accepted contract is void
+        $order->resetCheckout();
         OrderHealth::where('order_id', $order->id)->delete();   // changed details = questionnaire must be answered again
 
         return response()->json(['ok' => true]);
@@ -164,6 +168,8 @@ class OrderController extends Controller
                 ? ['status' => 'draft', 'health_passed_at' => now()]
                 : ['status' => 'ineligible']);
         });
+
+        if ($passed) $order->resetCheckout();   // new answers = the contract must be confirmed again
 
         if (!$passed) {
             return $this->fail('امکان صدور بیمه‌نامه آنلاین برای شما وجود ندارد. برای بررسی با شعب یا نمایندگان تماس بگیرید.', 422, ['blocked' => $res['blocked']]);

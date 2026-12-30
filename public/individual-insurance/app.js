@@ -13,7 +13,7 @@ async function api(url,data,method='POST'){
    Step 1: applyCode()                    → POST /discount/check
    Step 2: national ID: done (getEstelam3: national ID + birth date) | sheba: done (POST /inquiry/sheba → Central Bank CustomerHasShebaId)
    Steps 1–3: done (order / insured details / health — OrderController)
-   Step 4: n4.onclick                     → POST /orders/{id}/confirm
+   Step 4: done (contract confirmation — CheckoutController)
    Step 5: video (blobURL)                → POST /orders/{id}/video
    Step 6: payBtn.onclick                 → POST /orders/{id}/pay
    Step 8: issue()                        → read policy data from the server */
@@ -166,7 +166,7 @@ $('#coverBtn').onclick=()=>{ const head='<tr><th>تعهد (ریال، سالیا
   modal('<h3>جدول تعهدات و حق بیمه — '+fa(CAT.settings.validUntil)+'</h3><div class="tbl-w" style="box-shadow:none"><table class="tbl cover">'+head+body+prem+'</table></div><p class="hint" style="margin:10px 0">اعتبار نرخ‌های اعلامی تا پایان سال '+fa(CAT.settings.validUntil)+' است. نرخ‌ها سالیانه و به ریال است. حق‌بیمه متقاضیان فاقد پوشش بیمه‌گر پایه، با احتساب '+fa(Math.round(NOBASE_SURCHARGE*100))+' درصد اضافه نرخ اعمال می‌گردد.</p><button class="btn btn-gold btn-block" onclick="closeModal()">بستن</button>',true); };
 function v1(){ const ok=S.plan&&planPrice(planOf()).final>0&&(!S.base||S.insurer)&&(S.age!=='0-18'||validSheba(S.guard)); $('#n1').disabled=!ok; }
 /* Steps 1–3 → server: persist the draft order (LIVE mode only) */
-async function guarded(btn,fn,next){ if(!LIVE){go(next);return;} btn.disabled=true; try{ await fn(); go(next); }catch(e){ toast(errText(e)); }finally{ btn.disabled=false; } }
+async function guarded(btn,fn,next){ if(!LIVE){go(next);return;} btn.disabled=true; try{ await fn(); go(next); }catch(e){ toast(errText(e)); if(e&&e.step&&e.step!==S.step) go(e.step); }finally{ btn.disabled=false; } }
 $('#n1').onclick=()=>guarded($('#n1'),async()=>{ const r=await api(INS_API.orders,{plan:S.plan,age:S.age,franchise:S.fr,has_base:S.base,insurer:S.base?S.insurer:null,guardian_sheba:S.age==='0-18'?S.guard:null,discount_code:S.codeOk?S.code:null}); S.track=r.tracking_code; },2);
 
 /* ================= STEP 2 ================= */
@@ -251,7 +251,7 @@ function renderReview(){ const p=planOf(),pr=planPrice(p),ag=AGES.find(a=>a[0]==
   <div class="rv"><div class="rv-h">پرسشنامه سلامت <button data-go="3">ویرایش</button></div><dl><div style="grid-column:1/-1"><dt>نتیجه خوداظهاری</dt><dd>عدم سابقه بیماری در ${fa(qsFor().length)} گروه پرسش‌شده</dd></div></dl></div>`;
   $('#agree').checked=false; $('#n4').disabled=true; }
 $('#agree').onchange=e=>$('#n4').disabled=!e.target.checked;
-$('#n4').onclick=()=>go(5);
+$('#n4').onclick=()=>guarded($('#n4'),()=>api(INS_API.orders+'/'+S.track+'/contract',{accepted:true}),5);
 function terms(k){ const g=k==='general'; const t=document.getElementById('tpl-'+k);
   modal(`<h3>${g?'شرایط عمومی':'شرایط خصوصی'} قرارداد بیمه درمان تکمیلی انفرادی</h3><div class="terms">${t?t.innerHTML:''}</div><button class="btn btn-gold btn-block" style="margin-top:14px" onclick="closeModal()">متوجه شدم</button>`,true); }
 

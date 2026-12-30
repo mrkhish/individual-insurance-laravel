@@ -4,7 +4,7 @@ A Laravel add-on that implements an **online individual health-insurance purchas
 phone login with OTP, plan and rate selection, civil-registry identity inquiry, insured details, and the health
 self-declaration — with an admin panel (Filament v3) to manage plans, coverages and rates.
 
-> **Status: work in progress.** Steps 0–3 of the wizard have a working backend. Contract confirmation, video upload,
+> **Status: work in progress.** Steps 0–4 of the wizard have a working backend. Video upload,
 > payment, expert review and policy issuance are still UI-only (see [Roadmap](#roadmap)).
 > This is an *overlay*, not a full application: copy it into an existing Laravel project.
 
@@ -15,6 +15,7 @@ self-declaration — with an admin panel (Filament v3) to manage plans, coverage
 | **Wizard UI** | Single-page wizard (vanilla JS, no build step), RTL, navy/gold/white theme, demo mode without a server |
 | **OTP login** | Code delivered through Bale "Safir" and/or SMS (placeholder), hashed codes, expiry, attempt and daily limits |
 | **Catalog** | Plans, coverages, premium rates (age group × franchise) stored in the DB, edited from Filament, importable from Excel |
+| **Contract confirmation** | Step 4: every eligibility rule is re-run from the database before the acceptance is stored; the accepted quote expires after 24 h |
 | **Sheba ownership check** | Central Bank `CustomerHasShebaId` client: the IBAN must belong to the verified national ID before the order step accepts it |
 | **Identity inquiry** | Civil-registry `getEstelam3` client: national ID + birth date → verified name and father name, death/exception checks |
 | **Orders (steps 1–3)** | Draft order, insured details, server-side eligibility rules, health self-declaration with blocking rule |
@@ -53,7 +54,7 @@ app/
     Sabteahval/                             getEstelam3 client (base service, payload, result, helpers)
     Gsb/                                    Central Bank Sheba-ownership client (service, helpers)
   Support/Individual/{Jalali,Eligibility}   pure, unit-testable helpers
-config/{individual_health,sabteahval,gsb}.php      health groups, civil-registry settings
+config/{individual_health,sabteahval,gsb,checkout}.php      health groups, civil-registry settings
 config-snippets/                            lines to merge into config/services.php and .env
 database/{migrations,seeders}
 public/individual-insurance/                app.js, style.css, logo, fonts
@@ -62,6 +63,7 @@ routes/individual-insurance.php             all routes
 tests/                                      dependency-free PHP test scripts
 docs/sabteahval.md                          inquiry service notes
 docs/gsb-sheba.md                           Sheba ownership check notes
+docs/checkout.md                            step 4 notes
 ```
 
 ## Installation
@@ -111,6 +113,7 @@ Dependency-free scripts for the pure logic (checksum, Jalali conversion, eligibi
 php tests/inquiry-pure.php
 php tests/order-pure.php
 php tests/gsb-pure.php
+php tests/checkout-pure.php
 ```
 These cover pure logic only. Migrations, Eloquent models, Filament pages and calls to external providers are **not**
 covered by automated tests yet.
@@ -128,7 +131,8 @@ covered by automated tests yet.
 - [ ] Discount code validation (`POST /discount/check`) and code issuance after policy issuance
 - [x] IBAN (Sheba) ownership check (see `docs/gsb-sheba.md`)
 - [ ] Guardian Sheba ownership check for under-18 insureds (needs the guardian's national ID)
-- [ ] Step 4: contract confirmation · Step 5: video upload · Step 6: payment (cash gateway / installment loan)
+- [x] Step 4: contract confirmation with full server-side re-validation (see `docs/checkout.md`)
+- [ ] Step 5: video upload · Step 6: payment (idempotent purchase, cash gateway / installment loan)
 - [ ] Expert review cartable (Filament) with 24-hour auto-approval
 - [ ] Policy issuance through the insurer's web service (OAuth + `healthContracts`) and status polling
 - [ ] SMS provider channel, notification SMS after issuance

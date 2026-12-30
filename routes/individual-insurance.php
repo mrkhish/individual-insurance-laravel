@@ -3,6 +3,7 @@
 // Load from routes/web.php:   require __DIR__ . '/individual-insurance.php';
 // (must run inside the "web" middleware group: sessions + CSRF are required)
 
+use App\Http\Controllers\Individual\CheckoutController;
 use App\Http\Controllers\Individual\NationalIdInquiryController;
 use App\Http\Controllers\Individual\OrderController;
 use App\Http\Controllers\Individual\ShebaInquiryController;
@@ -27,3 +28,6 @@ Route::post('/individual-insurance/inquiry/sheba', ShebaInquiryController::class
 Route::post('/individual-insurance/orders', [OrderController::class, 'store'])->middleware('throttle:30,1')->name('individual.orders.store');
 Route::put('/individual-insurance/orders/{code}/insured', [OrderController::class, 'insured'])->middleware('throttle:30,1')->name('individual.orders.insured');
 Route::post('/individual-insurance/orders/{code}/health', [OrderController::class, 'health'])->middleware('throttle:30,1')->name('individual.orders.health');
+
+// Step 4 — contract confirmation
+Route::post('/individual-insurance/orders/{code}/contract', [CheckoutController::class, 'contract'])->middleware('throttle:30,1')->name('individual.orders.contract');
